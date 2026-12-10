@@ -33,7 +33,7 @@ export const CONFIG = Object.freeze({
   groups: [
     { id: 'day', name: '내 하루', apps: ['board', 'hub', 'memo', 'diaryroulette'] },
     { id: 'media', name: '미디어', apps: ['animan', 'letterbookxd', 'potcast'] },
-    { id: 'record', name: '정렬 · 기록', apps: ['elosorter', 'achievement', 'sub'] },
+    { id: 'record', name: '정렬 · 기록', apps: ['elosorter', 'achievement', 'decision', 'sub'] },
     { id: 'life', name: '장소 · 일상', apps: ['kyeokyeoi', 'food'] },
   ],
 
@@ -43,6 +43,7 @@ export const CONFIG = Object.freeze({
   appNames: {
     board: '보드', hub: 'Life Hub', memo: 'Claude 메모', animan: 'AniMan', letterbookxd: '책장', potcast: 'potcast', elosorter: 'ELO Sorter',
     achievement: '업적 라이브러리', sub: '역 도장깨기', kyeokyeoi: '켜켜이', food: 'PALATE', diaryroulette: '일기 룰렛',
+    decision: 'Decision',
   },
 });
 

@@ -30,7 +30,7 @@
 | 필드 | 규칙 |
 |---|---|
 | `version` | 정수 `1`. 다르면 이 앱 타일 전체를 거절 |
-| `app` | Life Hub 목적지 id (`animan`, `letterbookxd`, `potcast`, `elosorter`, `achievement`, `sub`, `kyeokyeoi`, `food`, `diaryroulette`) |
+| `app` | Life Hub 목적지 id (`animan`, `letterbookxd`, `potcast`, `elosorter`, `achievement`, `sub`, `kyeokyeoi`, `food`, `diaryroulette`, `decision`) |
 | `generated_at` | ISO 8601 시각. 늦게 도착한 옛 목록을 버리는 데 쓰인다(Hub 쪽) |
 | `tiles` | 0~24개. 하나가 틀리면 그 타일만 빠진다 |
 
