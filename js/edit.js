@@ -233,8 +233,8 @@ export function initEdit(o) {
     drag.clone.style.left = (e.clientX - drag.ox) + 'px'; drag.clone.style.top = (e.clientY - drag.oy) + 'px';
     over(e.clientX, e.clientY);
   }
-  function over(x, y) {
-    const now = performance.now(); if (now - drag.last < 140) return;
+  function over(x, y, final = false) {
+    const now = performance.now(); if (!final && now - drag.last < 140) return;
     const hit = document.elementFromPoint(x, y); if (!hit) return;
     const t = hit.closest('.grid > .w'); let grid = hit.closest('.grid'), ref;
     if (t && t !== drag.tile) {
@@ -260,6 +260,8 @@ export function initEdit(o) {
     drag.raf = requestAnimationFrame(autoScroll);
   }
   function endDrag(e) {
+    // The last pointer move may have been throttled. Always resolve the drop at release.
+    if (drag.active) over(e.clientX, e.clientY, true);
     const d = drag; drag = null;
     try { page.releasePointerCapture(e.pointerId); } catch (_) { /* 없음 */ }
     if (!d.active) { const r = d.tile.getBoundingClientRect(); openMenu(d.tile, e.clientX, r.bottom + 8); return; }

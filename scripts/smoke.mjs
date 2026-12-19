@@ -58,7 +58,7 @@ try {
   ok(mid !== '4x1' && (await t.getAttribute('data-size')) === '4x1', `끄는 중 Esc: ${mid} 에서 4x1 로 되돌아감`);
   ok(await p.evaluate(() => document.getElementById('page').classList.contains('editing')), 'Esc 취소 뒤에도 편집 모드 유지');
   // 끌어서 옮기기 (미디어 그룹이 화면에 보이게 먼저 넘긴다)
-  await p.evaluate(() => { document.getElementById('scroller').scrollLeft = document.getElementById('g-media').offsetLeft - 20; }); await p.waitForTimeout(200);
+  await p.evaluate(() => { document.getElementById('scroller').scrollLeft = document.getElementById('g-media').offsetLeft - 140; }); await p.waitForTimeout(200);
   const first = await p.evaluate(() => document.querySelector('.grid[data-group="media"] > .w').dataset.id);
   const src = p.locator('.grid[data-group="media"] > .w').nth(1), dst = p.locator('.grid[data-group="media"] > .w').first();
   const sb = await src.boundingBox(), db = await dst.boundingBox();
@@ -67,6 +67,21 @@ try {
   await p.waitForTimeout(200); await p.mouse.up(); await p.waitForTimeout(300);
   const nowFirst = await p.evaluate(() => document.querySelector('.grid[data-group="media"] > .w').dataset.id);
   ok(nowFirst !== first, `끌어서 옮기기: 미디어 첫 타일 ${first} → ${nowFirst}`);
+  // Cross both halves of the target in one frame, inside the preview throttle.
+  const [expected, actual] = await p.evaluate(() => {
+    const grid = document.querySelector('.grid[data-group="media"]');
+    const tiles = [...grid.querySelectorAll(':scope > .w')];
+    const src = tiles[2], first = tiles[0];
+    const point = (el, f) => { const r = el.getBoundingClientRect(); return { clientX: r.x + r.width*f, clientY: r.y + r.height/2 }; };
+    const fire = (name, xy) => src.dispatchEvent(new PointerEvent(name, { bubbles:true, pointerId:77, pointerType:'mouse', ...xy }));
+    fire('pointerdown',point(src,.5));
+    fire('pointermove',point(first,.78));
+    const dest=point(first,.22);
+    fire('pointermove',dest);
+    fire('pointerup',dest);
+    return [src.dataset.id,grid.firstElementChild.dataset.id];
+  });
+  ok(expected === actual, '빠른 이동도 놓은 지점 기준으로 정렬');
   await p.keyboard.press('Escape');
   // 모든 타일을 가장 작은/가장 큰 크기로
   for (const pick of ['min', 'max']) {
