@@ -1,11 +1,20 @@
 # Life Board
 
-[Life Hub](https://github.com/KINGJNU-sakayume/life-hub)에 연결된 앱들(AniMan, 책장, potcast, ELO Sorter, 역 도장깨기 …)의 **최근 흐름**을 윈도우 10 시작 화면처럼 살아 있는 타일로 모아 보는 정적 사이트입니다.
+[Life Hub](https://github.com/KINGJNU-sakayume/life-hub)에 연결된 앱들(AniMan, 책장, Music, ELO Sorter, 역 도장깨기 …)의 **최근 흐름**을 윈도우 10 시작 화면처럼 살아 있는 타일로 모아 보는 정적 사이트입니다.
 
 - **PC**: 화면 높이를 꽉 채우는 가로 스크롤. 세로 칸 수와 칸 크기를 화면 높이에 맞춰 계산합니다.
 - **휴대폰**: 2열 세로 스크롤.
 - **편집**: 타일을 길게 누르거나 `E` 키 → 끌어서 옮기기, 오른쪽 아래 핸들을 끌어 크기 바꾸기(끄는 동안 타일이 바로 바뀜), `−`로 빼기, `+`로 다시 넣기. 우클릭하면 크기·설정 메뉴.
 - **디자인**: 화면은 무채색, 색은 표지에서만. → [docs/DESIGN.md](docs/DESIGN.md)
+
+## 시작 안내 · Quick start
+
+예시 타일로 배치를 익힌 뒤 연결하세요. E를 눌러 편집하고 타일을 우클릭하면 크기와 설정을 바꿀 수 있습니다.
+
+Explore the sample layout before connecting Life Hub. Press E to edit the dashboard and right-click a tile to change its size or settings.
+
+- 관련 파일 · Explore — [`docs/TILES.md`](docs/TILES.md)
+- 로컬 실행 · Run locally — `npm run dev`
 
 ## 지금 상태
 
