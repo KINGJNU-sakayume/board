@@ -9,7 +9,7 @@ import { applyAccent } from './accent.js';
 import { setupFaces } from './faces.js';
 import { initMemoStore } from './memostore.js';
 import { syncMemos } from './memos.js';
-import { connectAvailable, isConnected, beginConnect, completeStoredCallback, fetchTiles, disconnect, HubError, proposeStationDraw } from './hub.js';
+import { connectionEpoch, connectAvailable, isConnected, beginConnect, completeStoredCallback, fetchTiles, disconnect, HubError, proposeStationDraw } from './hub.js';
 
 const $ = (s, r) => (r || document).querySelector(s);
 const policy = { imageOrigins: CONFIG.imageOrigins, linkOrigins: CONFIG.linkOrigins };
@@ -126,13 +126,15 @@ function applyManifests(manifests, first, real) {
   appTiles.clear(); present.forEach((a) => appTiles.add(a));
 }
 
-async function loadApps(first) {
+async function loadApps(first, epoch) {
   if (isConnected()) {
     try {
       const body = await fetchTiles();
+      if (epoch !== connectionEpoch) return;
       applyManifests(body.manifests, first, true);
       Object.assign(hub, { mode: 'hub', message: '', lastOkAt: new Date(), lost: false });
     } catch (e) {
+      if (epoch !== connectionEpoch) return;
       if (e instanceof HubError && e.kind === 'not_connected') { Object.assign(hub, { mode: 'lost', message: e.message, lost: true }); applyManifests([], first, true); }
       else Object.assign(hub, { mode: 'offline', message: e.message });
     }
@@ -147,6 +149,7 @@ async function loadApps(first) {
     if (!r.ok) throw new Error('HTTP ' + r.status);
     pack = await r.json();
   } catch (e) { problems.push('예시 데이터를 읽지 못했어요 (' + e.message + ')'); return; }
+  if (epoch !== connectionEpoch) return;
   applyManifests(pack.manifests || [], first, false);
 }
 
@@ -206,8 +209,13 @@ function openSettings(w) {
 const memo = { status: 'off', message: '' };   // off | ok | no_scope | error
 async function refreshMemos() {
   if (!store) return;
-  try { await syncMemos(store); Object.assign(memo, { status: 'ok', message: '' }); }
-  catch (e) {
+  const epoch = connectionEpoch;
+  try {
+    await syncMemos(store);
+    if (epoch !== connectionEpoch) return;
+    Object.assign(memo, { status: 'ok', message: '' });
+  } catch (e) {
+    if (epoch !== connectionEpoch) return;
     const kind = e instanceof HubError ? e.kind : 'server';
     Object.assign(memo, { status: kind === 'no_inbox_scope' ? 'no_scope' : kind === 'not_connected' ? 'off' : 'error', message: e.message || '' });
   }
@@ -246,16 +254,25 @@ function showStatus() {
   $('#disconnectBtn').hidden = !isConnected();
 }
 async function refresh(first) {
+  const epoch = connectionEpoch;
   problems = [];
   await loadWidgets(first);
-  await loadApps(first);
+  if (epoch !== connectionEpoch) return;
+  await loadApps(first, epoch);
+  if (epoch !== connectionEpoch) return;
   if (problems.length) console.warn('[board]', problems);
   if (!first && store && hub.mode === 'hub' && !edit.isEditing()) await refreshMemos();
+  if (epoch !== connectionEpoch) return;
   lastAt = new Date(); showStatus();
   if (edit) edit.refreshEmpty();
 }
 $('#disconnectBtn').addEventListener('click', async () => {
-  disconnect(); if (store) store.reset(); hub.lost = false; hub.message = 'Life Hub 연결을 해제했어요.';
+  disconnect();
+  Object.assign(hub, { mode: 'sample', lost: false, noPropose: false, lastOkAt: null, message: 'Life Hub 연결을 해제했어요.' });
+  Object.assign(memo, { status: 'off', message: '' });
+  if (store) store.reset();
+  applyManifests([], false, true);
+  showStatus();
   $('#addDlg').close(); await refresh(false);
 });
 

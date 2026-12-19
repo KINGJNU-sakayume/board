@@ -180,6 +180,41 @@ try {
     const st2 = await q.locator('#status').textContent();
     const tokens = await q.evaluate(() => localStorage.getItem('board.lifehub.tokens.v1'));
     ok(left.length === 0 && /연결 끊김/.test(st2) && tokens === null, `연결 끊김: 앱 타일 ${left.length}개, 토큰 지움, 상태 "${st2}"`);
+    // Hold a real-mode refresh until after disconnect and the sample reload.
+    tilesStatus = 200;
+    await q.evaluate(() => {
+      sessionStorage.removeItem('smoke.once');
+      localStorage.removeItem('board.memos.v1');
+    });
+    await q.reload();
+    await q.waitForSelector('.w[data-id="animan:now"]');
+    await q.evaluate(() => {
+      const fetch0 = window.fetch;
+      window.fetch = async (...args) => {
+        const r = await fetch0(...args);
+        if (String(args[0]).endsWith('/board/v1/tiles')) {
+          await new Promise(resolve => { window.releaseTiles = resolve; });
+        }
+        return r;
+      };
+      const now = Date.now();
+      Date.now = () => now + 360000;
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    await q.waitForFunction(() => !!window.releaseTiles);
+    await q.keyboard.press('e');
+    await q.click('#addBtn');
+    const sample = q.waitForResponse(r => r.url().endsWith('/data/sample-tiles.json'));
+    await q.click('#disconnectBtn');
+    await sample;
+    await q.evaluate(async () => {
+      window.releaseTiles();
+      // Flush promise continuations before inspecting the final mode.
+      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    });
+    ok((await q.locator('#status').textContent()).startsWith('예시 데이터') &&
+      !await q.evaluate(() => localStorage.getItem('board.lifehub.tokens.v1')) &&
+      !(await q.locator('.w[data-id="sub:old"]').count()), '해제 뒤 도착한 실제 타일 무시');
     await q.close();
   }
 

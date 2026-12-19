@@ -73,7 +73,14 @@ export async function beginConnect() {
   return HUB + '/authorize?' + q.toString();
 }
 
+// Ignore responses started before an explicit disconnect, including OAuth refreshes.
+export let connectionEpoch = 0;
+export function checkConnection(epoch) {
+  if (epoch !== connectionEpoch) throw new HubError('cancelled', '이전 연결의 요청이에요.');
+}
+
 async function tokenRequest(params) {
+  const epoch = connectionEpoch;
   let r;
   try {
     r = await fetch(HUB + '/oauth/token', {
@@ -82,6 +89,7 @@ async function tokenRequest(params) {
     });
   } catch { throw new HubError('network', 'Life Hub에 연결할 수 없어요.'); }
   const body = await r.json().catch(() => ({}));
+  checkConnection(epoch);
   if (!r.ok) {
     if (body.error === 'invalid_client' && isLocalApp()) {   // Life Hub 가 이 컴퓨터의 등록을 잊음: 다음 연결 때 다시 등록
       try { localStorage.removeItem(LOCAL_CLIENT_KEY); } catch { /* 없음 */ }
@@ -126,14 +134,26 @@ async function accessToken(force = false) {
   return (await tokenRequest({ grant_type: 'refresh_token', refresh_token: t.refresh_token })).access_token;
 }
 
+async function authenticated(send) {
+  const epoch = connectionEpoch;
+  async function attempt(force) {
+    const token = await accessToken(force);
+    checkConnection(epoch);
+    const response = await send(token);
+    checkConnection(epoch);
+    return response;
+  }
+  const response = await attempt(false);
+  return response.status === 401 ? attempt(true) : response;
+}
+
 /** GET /board/v1/tiles → { generated_at, manifests: [...] }. 401·403 이 남으면 연결을 버리고 not_connected. */
 export async function fetchTiles() {
   const send = async (token) => {
     try { return await fetch(HUB + '/board/v1/tiles', { headers: { Authorization: 'Bearer ' + token }, cache: 'no-store', signal: signal() }); }
     catch { throw new HubError('network', 'Life Hub에 연결할 수 없어요.'); }
   };
-  let r = await send(await accessToken());
-  if (r.status === 401) r = await send(await accessToken(true));
+  const r = await authenticated(send);
   if (r.status === 401 || r.status === 403) { localStorage.removeItem(TOKENS_KEY); throw new HubError('not_connected', 'Life Hub 연결이 더 이상 유효하지 않아요. 다시 연결해 주세요.'); }
   if (!r.ok) throw new HubError('server', `Life Hub 오류 (${r.status})`);
   const body = await r.json().catch(() => null);
@@ -155,8 +175,7 @@ export async function inboxRequest(method, path, body) {
       });
     } catch { throw new HubError('network', 'Life Hub에 연결할 수 없어요.'); }
   };
-  let r = await send(await accessToken());
-  if (r.status === 401) r = await send(await accessToken(true));
+  const r = await authenticated(send);
   if (r.status === 403 && /error="?insufficient_scope"?/i.test(r.headers.get('WWW-Authenticate') ?? ''))
     throw new HubError('no_inbox_scope', '이 연결에는 메모 권한이 없어요. 다시 연결해 주세요.');
   if (r.status === 401 || r.status === 403) { localStorage.removeItem(TOKENS_KEY); throw new HubError('not_connected', 'Life Hub 연결이 더 이상 유효하지 않아요. 다시 연결해 주세요.'); }
@@ -173,8 +192,7 @@ export async function proposeStationDraw(station, idempotencyKey) {
     try { return await fetch(HUB + '/board/v1/proposals', { method: 'POST', cache: 'no-store', signal: signal(), headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' }, body }); }
     catch { throw new HubError('network', 'Life Hub에 연결할 수 없어요. 다시 눌러 주세요.'); }
   };
-  let r = await send(await accessToken());
-  if (r.status === 401) r = await send(await accessToken(true));
+  const r = await authenticated(send);
   if (r.status === 403 && /error="?insufficient_scope"?/i.test(r.headers.get('WWW-Authenticate') ?? ''))
     throw new HubError('no_propose_scope', '이 연결에는 룰렛 제안 권한이 없어요. 상태 줄의 「다시 연결」을 눌러 주세요.');
   if (r.status === 401 || r.status === 403) { localStorage.removeItem(TOKENS_KEY); throw new HubError('not_connected', 'Life Hub 연결이 더 이상 유효하지 않아요. 다시 연결해 주세요.'); }
@@ -186,6 +204,7 @@ export async function proposeStationDraw(station, idempotencyKey) {
 
 /** 연결 해제: 이 브라우저의 토큰을 지우고 Life Hub 에 폐기를 알린다(실패해도 상관없음). */
 export function disconnect() {
+  connectionEpoch++;
   const t = readJson(localStorage, TOKENS_KEY);
   localStorage.removeItem(TOKENS_KEY);
   if (t?.refresh_token) fetch(HUB + '/oauth/token', {
